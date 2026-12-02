@@ -11,6 +11,7 @@ const {
   assignComplaint
 } = require('../controllers/complaintController');
 const { addComment, getComments } = require('../controllers/commentController');
+const { getHistory } = require('../controllers/historyController');
 
 router.post('/', auth, requireRole('REQUESTER'), createComplaint);
 router.get('/', auth, getComplaints);
@@ -20,5 +21,6 @@ router.patch('/:id/status', auth, requireRole('SUPPORT'), updateStatus);
 router.patch('/:id/assign', auth, requireRole('SUPPORT'), assignComplaint);
 router.post('/:id/comments', auth, addComment);
 router.get('/:id/comments', auth, getComments);
+router.get('/:id/history', auth, getHistory);
 
 module.exports = router;
