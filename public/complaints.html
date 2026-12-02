@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Complaints - Complaint Portal</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+      padding: 14px 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    .topbar button, .topbar a {
+      width: auto;
+      padding: 8px 16px;
+      margin: 0 4px;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .wrap {
+      max-width: 1000px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+    .filters {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .filters input, .filters select {
+      width: auto;
+      min-width: 140px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+    th {
+      background: #f1f5f9;
+    }
+    tr:hover {
+      background: #f9fafb;
+      cursor: pointer;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      color: #fff;
+    }
+    .Open { background: #3b82f6; }
+    .In.Progress, .InProgress { background: #f59e0b; }
+    .Resolved { background: #10b981; }
+    .Closed { background: #6b7280; }
+
+    .formBox {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    .formBox.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <strong>Complaints</strong>
+    <div>
+      <a href="dashboard.html"><button>Dashboard</button></a>
+      <button id="newBtn" onclick="toggleForm()">New Complaint</button>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="formBox" id="formBox">
+      <h3>Submit a Complaint</h3>
+      <form id="complaintForm">
+        <label>Title</label>
+        <input type="text" id="title" required>
+        <label>Description</label>
+        <textarea id="description" rows="3" required></textarea>
+        <label>Category</label>
+        <select id="category" required>
+          <option value="">Select</option>
+          <option>Technical</option>
+          <option>HR</option>
+          <option>Facilities</option>
+          <option>Billing</option>
+          <option>Other</option>
+        </select>
+        <button type="submit">Submit</button>
+        <p class="error" id="formError"></p>
+      </form>
+    </div>
+
+    <div class="filters">
+      <input type="text" id="search" placeholder="Search title or CMP number">
+      <select id="statusFilter">
+        <option value="">All Status</option>
+        <option>Open</option>
+        <option>In Progress</option>
+        <option>Resolved</option>
+        <option>Closed</option>
+      </select>
+      <select id="categoryFilter">
+        <option value="">All Category</option>
+        <option>Technical</option>
+        <option>HR</option>
+        <option>Facilities</option>
+        <option>Billing</option>
+        <option>Other</option>
+      </select>
+      <button onclick="loadComplaints()" style="width:auto;">Filter</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>CMP No</th>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Requester</th>
+        </tr>
+      </thead>
+      <tbody id="complaintsBody"></tbody>
+    </table>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireLogin();
+    const user = getUser();
+
+    if (user.role !== 'REQUESTER') {
+      document.getElementById('newBtn').style.display = 'none';
+    }
+
+    function logout() {
+      clearSession();
+      window.location.href = 'login.html';
+    }
+
+    function toggleForm() {
+      document.getElementById('formBox').classList.toggle('show');
+    }
+
+    document.getElementById('complaintForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('title').value;
+      const description = document.getElementById('description').value;
+      const category = document.getElementById('category').value;
+      const errorBox = document.getElementById('formError');
+      errorBox.textContent = '';
+
+      try {
+        await apiRequest('/complaints', 'POST', { title, description, category });
+        document.getElementById('complaintForm').reset();
+        document.getElementById('formBox').classList.remove('show');
+        loadComplaints();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    });
+
+    async function loadComplaints() {
+      const search = document.getElementById('search').value;
+      const status = document.getElementById('statusFilter').value;
+      const category = document.getElementById('categoryFilter').value;
+
+      const params = new URLSearchParams();
+      if (search) params.append('search', search);
+      if (status) params.append('status', status);
+      if (category) params.append('category', category);
+
+      const tbody = document.getElementById('complaintsBody');
+      tbody.innerHTML = '<tr><td colspan="6">Loading...</td></tr>';
+
+      try {
+        const complaints = await apiRequest('/complaints?' + params.toString());
+        if (complaints.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6">No complaints found</td></tr>';
+          return;
+        }
+        tbody.innerHTML = complaints.map(c => `
+          <tr onclick="window.location.href='complaint-detail.html?id=${c._id}'">
+            <td>${c.complaintNumber}</td>
+            <td>${c.title}</td>
+            <td>${c.category}</td>
+            <td>${c.priority}</td>
+            <td><span class="badge ${c.status.replace(' ', '')}">${c.status}</span></td>
+            <td>${c.requesterId ? c.requesterId.name : ''}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6">' + err.message + '</td></tr>';
+      }
+    }
+
+    loadComplaints();
+  </script>
+</body>
+</html>

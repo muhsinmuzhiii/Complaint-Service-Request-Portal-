@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Complaint Detail - Complaint Portal</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+      padding: 14px 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    .topbar a, .topbar button {
+      width: auto;
+      padding: 8px 16px;
+      text-decoration: none;
+      margin: 0;
+    }
+    .wrap {
+      max-width: 800px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+    .box {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      color: #fff;
+    }
+    .Open { background: #3b82f6; }
+    .InProgress { background: #f59e0b; }
+    .Resolved { background: #10b981; }
+    .Closed { background: #6b7280; }
+
+    .comment {
+      border-bottom: 1px solid #eee;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+    .comment .meta {
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .internal {
+      background: #fef3c7;
+      padding: 6px;
+      border-radius: 4px;
+    }
+
+    .historyItem {
+      font-size: 13px;
+      color: #374151;
+      padding: 4px 0;
+      border-bottom: 1px dashed #eee;
+    }
+
+    select, input, textarea {
+      margin-bottom: 8px;
+    }
+    .inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .inline select, .inline input {
+      width: auto;
+    }
+    button.small {
+      width: auto;
+      padding: 6px 12px;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="complaints.html">&larr; Back</a>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <div class="wrap" id="content">
+    <p>Loading...</p>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireLogin();
+    const user = getUser();
+    const params = new URLSearchParams(window.location.search);
+    const complaintId = params.get('id');
+
+    function logout() {
+      clearSession();
+      window.location.href = 'login.html';
+    }
+
+    let currentComplaint = null;
+
+    async function loadAll() {
+      try {
+        const complaint = await apiRequest('/complaints/' + complaintId);
+        currentComplaint = complaint;
+        renderComplaint(complaint);
+        loadComments();
+        loadHistory();
+      } catch (err) {
+        document.getElementById('content').innerHTML = '<p class="error">' + err.message + '</p>';
+      }
+    }
+
+    function renderComplaint(c) {
+      const isRequester = user.role === 'REQUESTER';
+      const isSupport = user.role === 'SUPPORT';
+      const statusClass = c.status.replace(' ', '');
+
+      let supportControls = '';
+      if (isSupport) {
+        supportControls = `
+          <div class="box">
+            <h3>Support Actions</h3>
+            <label>Change Status</label>
+            <div class="inline">
+              <select id="statusSelect">
+                <option ${c.status==='Open'?'selected':''}>Open</option>
+                <option ${c.status==='In Progress'?'selected':''}>In Progress</option>
+                <option ${c.status==='Resolved'?'selected':''}>Resolved</option>
+                <option ${c.status==='Closed'?'selected':''}>Closed</option>
+              </select>
+              <button class="small" onclick="changeStatus()">Update</button>
+            </div>
+            <label>Resolution Notes (required for Resolved)</label>
+            <textarea id="resolutionNotes" rows="2">${c.resolutionNotes || ''}</textarea>
+
+            <label>Priority</label>
+            <div class="inline">
+              <select id="prioritySelect">
+                <option ${c.priority==='Low'?'selected':''}>Low</option>
+                <option ${c.priority==='Medium'?'selected':''}>Medium</option>
+                <option ${c.priority==='High'?'selected':''}>High</option>
+                <option ${c.priority==='Critical'?'selected':''}>Critical</option>
+              </select>
+              <button class="small" onclick="changePriority()">Update</button>
+            </div>
+
+            <label>Assign to (support user id)</label>
+            <div class="inline">
+              <input type="text" id="assignId" placeholder="Support user's _id" value="${c.assignedTo ? c.assignedTo._id : ''}">
+              <button class="small" onclick="assignComplaint()">Assign</button>
+            </div>
+            <p class="error" id="supportError"></p>
+          </div>
+        `;
+      }
+
+      document.getElementById('content').innerHTML = `
+        <div class="box">
+          <div class="row"><strong>${c.complaintNumber}</strong><span class="badge ${statusClass}">${c.status}</span></div>
+          <h2>${c.title}</h2>
+          <p>${c.description}</p>
+          <div class="row"><span>Category</span><span>${c.category}</span></div>
+          <div class="row"><span>Priority</span><span>${c.priority}</span></div>
+          <div class="row"><span>Requester</span><span>${c.requesterId ? c.requesterId.name : ''}</span></div>
+          <div class="row"><span>Assigned To</span><span>${c.assignedTo ? c.assignedTo.name : 'Not assigned'}</span></div>
+          ${c.resolutionNotes ? '<div class="row"><span>Resolution Notes</span><span>' + c.resolutionNotes + '</span></div>' : ''}
+        </div>
+
+        ${supportControls}
+
+        <div class="box">
+          <h3>Comments</h3>
+          <div id="commentsBox">Loading...</div>
+          <textarea id="newComment" rows="2" placeholder="Add a comment"></textarea>
+          ${user.role === 'SUPPORT' ? '<label><input type="checkbox" id="internalCheck" style="width:auto;"> Internal note (support only)</label>' : ''}
+          <button onclick="addComment()">Add Comment</button>
+          <p class="error" id="commentError"></p>
+        </div>
+
+        <div class="box">
+          <h3>Activity History</h3>
+          <div id="historyBox">Loading...</div>
+        </div>
+      `;
+    }
+
+    async function changeStatus() {
+      const status = document.getElementById('statusSelect').value;
+      const resolutionNotes = document.getElementById('resolutionNotes').value;
+      const errorBox = document.getElementById('supportError');
+      errorBox.textContent = '';
+      try {
+        await apiRequest('/complaints/' + complaintId + '/status', 'PATCH', { status, resolutionNotes });
+        loadAll();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    }
+
+    async function changePriority() {
+      const priority = document.getElementById('prioritySelect').value;
+      const errorBox = document.getElementById('supportError');
+      errorBox.textContent = '';
+      try {
+        await apiRequest('/complaints/' + complaintId, 'PUT', { priority });
+        loadAll();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    }
+
+    async function assignComplaint() {
+      const assignedTo = document.getElementById('assignId').value;
+      const errorBox = document.getElementById('supportError');
+      errorBox.textContent = '';
+      try {
+        await apiRequest('/complaints/' + complaintId + '/assign', 'PATCH', { assignedTo });
+        loadAll();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    }
+
+    async function loadComments() {
+      const box = document.getElementById('commentsBox');
+      try {
+        const comments = await apiRequest('/complaints/' + complaintId + '/comments');
+        if (comments.length === 0) {
+          box.innerHTML = '<p>No comments yet</p>';
+          return;
+        }
+        box.innerHTML = comments.map(cm => `
+          <div class="comment ${cm.visibility === 'INTERNAL' ? 'internal' : ''}">
+            <div class="meta">${cm.authorId ? cm.authorId.name : ''} ${cm.visibility === 'INTERNAL' ? '(Internal)' : ''}</div>
+            <div>${cm.message}</div>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = '<p>' + err.message + '</p>';
+      }
+    }
+
+    async function addComment() {
+      const message = document.getElementById('newComment').value;
+      const internalCheck = document.getElementById('internalCheck');
+      const visibility = internalCheck && internalCheck.checked ? 'INTERNAL' : 'PUBLIC';
+      const errorBox = document.getElementById('commentError');
+      errorBox.textContent = '';
+
+      try {
+        await apiRequest('/complaints/' + complaintId + '/comments', 'POST', { message, visibility });
+        document.getElementById('newComment').value = '';
+        loadComments();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    }
+
+    async function loadHistory() {
+      const box = document.getElementById('historyBox');
+      try {
+        const history = await apiRequest('/complaints/' + complaintId + '/history');
+        if (history.length === 0) {
+          box.innerHTML = '<p>No history</p>';
+          return;
+        }
+        box.innerHTML = history.map(h => `
+          <div class="historyItem">
+            <strong>${h.action}</strong> by ${h.actorId ? h.actorId.name : ''}
+            ${h.oldValue ? ' (' + h.oldValue + ' &rarr; ' + h.newValue + ')' : ''}
+            — ${new Date(h.createdAt).toLocaleString()}
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = '<p>' + err.message + '</p>';
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
