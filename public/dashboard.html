@@ -66,8 +66,52 @@
     <div id="statsBox" class="cards"></div>
     <div class="actions">
       <a href="complaints.html">View Complaints</a>
-      <a href="submit.html" id="submitLink">Submit a Complaint</a>
+      <a href="complaints.html" id="submitLink">Submit a Complaint</a>
+      <a href="manage-support.html" id="manageLink" style="display:none;">Manage Support Staff</a>
     </div>
   </div>
 
   <script src="js/api.js"></script>
+  <script>
+    requireLogin();
+    const user = getUser();
+    document.getElementById('welcomeMsg').textContent = 'Welcome, ' + user.name + ' (' + user.role + ')';
+
+    if (user.role === 'REQUESTER') {
+      document.getElementById('submitLink').style.display = 'inline-block';
+    }
+
+    if (user.role === 'SUPPORT') {
+      document.getElementById('manageLink').style.display = 'inline-block';
+    }
+
+    function logout() {
+      clearSession();
+      window.location.href = 'login.html';
+    }
+
+    async function loadStats() {
+      const box = document.getElementById('statsBox');
+      if (user.role !== 'SUPPORT') {
+        box.innerHTML = '';
+        return;
+      }
+      try {
+        const stats = await apiRequest('/dashboard/stats');
+        box.innerHTML = `
+          <div class="card"><h3>${stats.total}</h3><p>Total</p></div>
+          <div class="card"><h3>${stats.open}</h3><p>Open</p></div>
+          <div class="card"><h3>${stats.inProgress}</h3><p>In Progress</p></div>
+          <div class="card"><h3>${stats.resolved}</h3><p>Resolved</p></div>
+          <div class="card"><h3>${stats.critical}</h3><p>Critical</p></div>
+          <div class="card"><h3>${stats.assignedToMe}</h3><p>Assigned to me</p></div>
+        `;
+      } catch (err) {
+        box.innerHTML = '<p>' + err.message + '</p>';
+      }
+    }
+
+    loadStats();
+  </script>
+</body>
+</html>

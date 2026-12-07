@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema({
     enum: ['REQUESTER', 'SUPPORT'],
     default: 'REQUESTER'
   },
+   specialty: {
+    type: String,
+    enum: ['Technical', 'HR', 'Facilities', 'Billing', 'Other', null],
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

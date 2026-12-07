@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manage Support Staff</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+      padding: 14px 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    .topbar a, .topbar button {
+      width: auto;
+      padding: 8px 16px;
+      text-decoration: none;
+      margin: 0;
+    }
+    .wrap {
+      max-width: 700px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+    .box {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="dashboard.html">&larr; Dashboard</a>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <div class="wrap">
+    <div class="box">
+      <h3>Add Support Staff</h3>
+      <form id="addForm">
+        <label>Name</label>
+        <input type="text" id="name" required>
+        <label>Email</label>
+        <input type="email" id="email" required>
+        <label>Password (min 6 characters)</label>
+        <input type="password" id="password" required minlength="6">
+        <button type="submit">Add Support Staff</button>
+        <p class="error" id="formError"></p>
+      </form>
+    </div>
+
+    <div class="box">
+      <h3>Current Support Staff</h3>
+      <table>
+        <thead><tr><th>Name</th><th>Email</th></tr></thead>
+        <tbody id="staffBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireLogin();
+    const user = getUser();
+    if (user.role !== 'SUPPORT') {
+      document.body.innerHTML = '<p style="padding:20px;">Access denied. Support staff only.</p>';
+      throw new Error('stop');
+    }
+
+    function logout() {
+      clearSession();
+      window.location.href = 'login.html';
+    }
+
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value;
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const errorBox = document.getElementById('formError');
+      errorBox.textContent = '';
+
+      try {
+        await apiRequest('/auth/support-users', 'POST', { name, email, password });
+        document.getElementById('addForm').reset();
+        loadStaff();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    });
+
+    async function loadStaff() {
+      const body = document.getElementById('staffBody');
+      try {
+        const staff = await apiRequest('/auth/support-users');
+        body.innerHTML = staff.map(s => `<tr><td>${s.name}</td><td>${s.email}</td></tr>`).join('');
+      } catch (err) {
+        body.innerHTML = '<tr><td colspan="2">' + err.message + '</td></tr>';
+      }
+    }
+
+    loadStaff();
+  </script>
+</body>
+</html>

@@ -117,6 +117,7 @@
         const complaint = await apiRequest('/complaints/' + complaintId);
         currentComplaint = complaint;
         renderComplaint(complaint);
+        if (user.role === 'SUPPORT') loadSupportUsers();
         loadComments();
         loadHistory();
       } catch (err) {
@@ -158,9 +159,9 @@
               <button class="small" onclick="changePriority()">Update</button>
             </div>
 
-            <label>Assign to (support user id)</label>
+            <label>Assign to</label>
             <div class="inline">
-              <input type="text" id="assignId" placeholder="Support user's _id" value="${c.assignedTo ? c.assignedTo._id : ''}">
+              <select id="assignId"></select>
               <button class="small" onclick="assignComplaint()">Assign</button>
             </div>
             <p class="error" id="supportError"></p>
@@ -196,6 +197,20 @@
           <div id="historyBox">Loading...</div>
         </div>
       `;
+
+      if (user.role === 'SUPPORT') loadSupportUsers();
+    }
+
+    async function loadSupportUsers() {
+      const select = document.getElementById('assignId');
+      if (!select) return;
+      try {
+        const users = await apiRequest('/auth/support-users');
+        select.innerHTML = '<option value="">-- Select --</option>' +
+          users.map(u => `<option value="${u._id}" ${currentComplaint.assignedTo && currentComplaint.assignedTo._id === u._id ? 'selected' : ''}>${u.name} (${u.email})</option>`).join('');
+      } catch (err) {
+        select.innerHTML = '<option value="">' + err.message + '</option>';
+      }
     }
 
     async function changeStatus() {
